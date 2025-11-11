@@ -1,0 +1,54 @@
+version: "3.10"
+
+services:
+  # ------------------------
+  # PostgreSQL Database
+  # ------------------------
+  db:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: team_ai
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/migrations.sql:/docker-entrypoint-initdb.d/migrations.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ------------------------
+  # pgAdmin (web GUI)
+  # ------------------------
+  pgadmin:
+    image: dpage/pgadmin4:8.5
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@local.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+
+  # ------------------------
+  # Streamlit App
+  # ------------------------
+  app:
+    build: .
+    depends_on:
+      - db
+    environment:
+      - DATABASE_URL=postgresql+psycopg2://postgres:postgres@db:5432/team_ai_db
+    volumes:
+      - .:/app
+    ports:
+      - "8501:8501"
+    command: bash -c "sleep 10 && streamlit run app.py --server.port=8501 --server.address=0.0.0.0"
+volumes:
+  postgres_data:
